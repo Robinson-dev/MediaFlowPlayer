@@ -7,6 +7,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.mediaflow.data.local.database.AppDatabase
 import com.mediaflow.data.local.entity.MediaEntity
+import com.mediaflow.domain.model.Source
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -76,7 +77,7 @@ class MediaDaoTest {
         artist = "Artist",
         album = "Album",
         durationMs = 180_000L,
-        source = "LOCAL",
+        source = Source.LOCAL,
         filePath = "/storage/$id.mp3",
         driveFileId = null,
         mimeType = "audio/mpeg",

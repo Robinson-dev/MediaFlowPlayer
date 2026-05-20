@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.mediaflow.domain.model.Source
 
 @Entity(
     tableName = "media_items",
@@ -20,7 +21,7 @@ data class MediaEntity(
     val artist: String?,
     val album: String?,
     @ColumnInfo(name = "duration_ms") val durationMs: Long = 0L,
-    val source: String,                          // 'LOCAL' | 'DRIVE'
+    val source: Source,
     @ColumnInfo(name = "file_path") val filePath: String?,
     @ColumnInfo(name = "drive_file_id") val driveFileId: String?,
     @ColumnInfo(name = "mime_type") val mimeType: String,
