@@ -1,4 +1,4 @@
-package cl.arriagada.mediaflowplayer.ui.theme
+package com.mediaflow.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
