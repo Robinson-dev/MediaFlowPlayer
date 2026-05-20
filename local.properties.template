@@ -1,0 +1,9 @@
+# Copia este archivo como local.properties y completa los valores.
+# local.properties está en .gitignore — nunca lo subas al repositorio.
+
+# SDK de Android — Android Studio lo genera automáticamente
+sdk.dir=C\:\\Users\\TU_USUARIO\\AppData\\Local\\Android\\Sdk
+
+# OAuth Web Client ID (Credentials → Web application en Google Cloud Console)
+# Necesario para Google Credential Manager (T-062 del checklist)
+GOOGLE_WEB_CLIENT_ID=
