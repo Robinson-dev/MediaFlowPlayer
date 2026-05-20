@@ -2,6 +2,7 @@ package com.mediaflow.core.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import com.mediaflow.data.local.dao.CacheDao
 import com.mediaflow.data.local.dao.MediaDao
 import com.mediaflow.data.local.dao.PlaylistDao
