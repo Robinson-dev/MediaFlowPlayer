@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -125,6 +126,7 @@ fun LibraryScreen(
                     media      = uiState.localMedia,
                     isLoading  = uiState.isLoadingLocal,
                     isScanning = uiState.isScanning,
+                    onItemClick = viewModel::playFromLibrary,
                 )
                 else -> PlaceholderTab(label = tabs.getOrElse(selectedTab) { "" })
             }
@@ -139,6 +141,7 @@ private fun LocalTab(
     media: List<MediaItem>,
     isLoading: Boolean,
     isScanning: Boolean,
+    onItemClick: (MediaItem) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (isScanning) {
@@ -165,7 +168,7 @@ private fun LocalTab(
             media.isEmpty() -> EmptyLocal()
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(media, key = { it.id }) { item ->
-                    MediaListItem(item)
+                    MediaListItem(item, onClick = { onItemClick(item) })
                 }
             }
         }
@@ -186,8 +189,9 @@ private fun PlaceholderTab(label: String) {
 // ── Componentes ──────────────────────────────────────────────────────────────
 
 @Composable
-private fun MediaListItem(item: MediaItem) {
+private fun MediaListItem(item: MediaItem, onClick: () -> Unit) {
     ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
         headlineContent = {
             Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },

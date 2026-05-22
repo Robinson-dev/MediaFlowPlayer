@@ -6,6 +6,7 @@ import com.mediaflow.domain.model.AudioPermissionChecker
 import com.mediaflow.domain.model.MediaItem
 import com.mediaflow.domain.usecase.media.GetLocalMediaUseCase
 import com.mediaflow.domain.usecase.media.ScanLocalLibraryUseCase
+import com.mediaflow.domain.usecase.player.PlayMediaUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,7 @@ class LibraryViewModel @Inject constructor(
     private val getLocalMedia: GetLocalMediaUseCase,
     private val scanLocalLibrary: ScanLocalLibraryUseCase,
     private val permissionChecker: AudioPermissionChecker,
+    private val playMedia: PlayMediaUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -39,6 +41,10 @@ class LibraryViewModel @Inject constructor(
             startObservingLocalMedia()
             launchScan()
         }
+    }
+
+    fun playFromLibrary(item: MediaItem) {
+        playMedia(item, _uiState.value.localMedia)
     }
 
     fun onPermissionGranted() {

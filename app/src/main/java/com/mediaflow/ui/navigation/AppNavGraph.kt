@@ -1,12 +1,25 @@
 package com.mediaflow.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import com.mediaflow.domain.model.AppStartState
+import com.mediaflow.ui.components.MiniPlayer
 import com.mediaflow.ui.feature.library.LibraryScreen
+import com.mediaflow.ui.feature.player.PlayerScreen
+import com.mediaflow.ui.feature.player.PlayerViewModel
 import com.mediaflow.ui.feature.welcome.WelcomeScreen
 
 @Composable
@@ -14,33 +27,59 @@ fun AppNavGraph(startState: AppStartState) {
     val startRoute: Any = if (startState.canStart) LibraryRoute else WelcomeRoute
     val backStack = remember(startRoute) { mutableStateListOf<Any>(startRoute) }
 
-    NavDisplay(
-        backStack = backStack,
-        onBack = { backStack.removeLastOrNull() },
-        entryProvider = { key ->
-            when (key) {
-                WelcomeRoute -> NavEntry(key) {
-                    WelcomeScreen(
-                        onSignInSuccess = {
-                            // Sign-In real: limpia el stack, no hay vuelta atrás a WelcomeScreen
-                            backStack.clear()
-                            backStack.add(LibraryRoute)
-                        },
-                        onSkipSignIn = {
-                            // Debug skip: deja WelcomeRoute en el stack para poder volver
-                            backStack.add(LibraryRoute)
-                        },
-                    )
+    // PlayerViewModel vive a nivel de Activity — persiste entre pantallas
+    val playerViewModel: PlayerViewModel = hiltViewModel()
+    val playerState by playerViewModel.playerState.collectAsState()
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        NavDisplay(
+            backStack = backStack,
+            onBack = { backStack.removeLastOrNull() },
+            entryProvider = { key ->
+                when (key) {
+                    WelcomeRoute -> NavEntry(key) {
+                        WelcomeScreen(
+                            onSignInSuccess = {
+                                backStack.clear()
+                                backStack.add(LibraryRoute)
+                            },
+                            onSkipSignIn = {
+                                backStack.add(LibraryRoute)
+                            },
+                        )
+                    }
+                    LibraryRoute -> NavEntry(key) {
+                        LibraryScreen(
+                            onNavigateUp = if (backStack.size > 1) {
+                                { backStack.removeLastOrNull() }
+                            } else null,
+                        )
+                    }
+                    PlayerRoute -> NavEntry(key) {
+                        PlayerScreen(
+                            onNavigateUp = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    else -> NavEntry(Unit) {}
                 }
-                LibraryRoute -> NavEntry(key) {
-                    LibraryScreen(
-                        onNavigateUp = if (backStack.size > 1) {
-                            { backStack.removeLastOrNull() }
-                        } else null,
-                    )
-                }
-                else -> NavEntry(Unit) {}
             }
+        )
+
+        AnimatedVisibility(
+            visible = playerState.currentItem != null && backStack.lastOrNull() != PlayerRoute,
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            MiniPlayer(
+                playerState = playerState,
+                onPlayPause = playerViewModel::togglePlayPause,
+                onExpand = {
+                    if (backStack.lastOrNull() != PlayerRoute) {
+                        backStack.add(PlayerRoute)
+                    }
+                },
+            )
         }
-    )
+    }
 }
