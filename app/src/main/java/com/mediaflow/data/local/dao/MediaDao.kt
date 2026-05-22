@@ -28,12 +28,15 @@ interface MediaDao {
     @Query("SELECT * FROM media_items WHERE is_favorite = 1 ORDER BY title ASC")
     fun getFavorites(): Flow<List<MediaEntity>>
 
-    @Query("SELECT id, file_path, file_modified_at FROM media_items WHERE source = 'LOCAL'")
+    @Query("SELECT id, file_path, file_modified_at, is_favorite, last_played_at, created_at FROM media_items WHERE source = 'LOCAL'")
     suspend fun getLocalFileIndex(): List<LocalFileIndex>
 
     data class LocalFileIndex(
         val id: String,
         val file_path: String?,
         val file_modified_at: Long?,
+        val is_favorite: Boolean,
+        val last_played_at: Long?,
+        val created_at: Long,
     )
 }

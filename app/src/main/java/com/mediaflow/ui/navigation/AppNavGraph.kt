@@ -28,7 +28,7 @@ fun AppNavGraph(startState: AppStartState) {
                     )
                 }
                 LibraryRoute -> NavEntry(key) {
-                    LibraryScreen(showLocalTab = startState.showLocalTab)
+                    LibraryScreen()
                 }
                 else -> NavEntry(Unit) {}
             }
