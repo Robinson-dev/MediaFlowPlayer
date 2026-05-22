@@ -54,6 +54,10 @@ class WelcomeViewModel @Inject constructor(
     val uiState: StateFlow<WelcomeUiState> = _uiState.asStateFlow()
 
     fun signIn() {
+        if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isEmpty()) {
+            _uiState.value = WelcomeUiState.Error("Google Sign-In no configurado. Usa 'Saltar' para probar.")
+            return
+        }
         viewModelScope.launch {
             _uiState.value = WelcomeUiState.Loading
             try {

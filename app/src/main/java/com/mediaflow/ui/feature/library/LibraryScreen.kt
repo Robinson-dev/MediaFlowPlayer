@@ -18,18 +18,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,8 +49,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.mediaflow.domain.model.MediaItem
 import java.util.concurrent.TimeUnit
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
+    onNavigateUp: (() -> Unit)? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -65,42 +71,63 @@ fun LibraryScreen(
 
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    // Al obtener permiso, volver al tab 0 (que pasa a ser "Local")
     LaunchedEffect(uiState.hasAudioPermission) {
         selectedTab = 0
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = selectedTab) {
-            tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedTab == index,
-                    onClick = { selectedTab = index },
-                    text = { Text(title) },
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("MediaFlow") },
+                navigationIcon = {
+                    if (onNavigateUp != null) {
+                        IconButton(onClick = onNavigateUp) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Volver",
+                            )
+                        }
+                    }
+                },
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
+        ) {
+            TabRow(selectedTabIndex = selectedTab) {
+                tabs.forEachIndexed { index, title ->
+                    Tab(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        text = { Text(title) },
+                    )
+                }
+            }
+
+            if (!uiState.hasAudioPermission) {
+                PermissionBanner(
+                    onRequestPermission = {
+                        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            Manifest.permission.READ_MEDIA_AUDIO
+                        } else {
+                            Manifest.permission.READ_EXTERNAL_STORAGE
+                        }
+                        permissionLauncher.launch(permission)
+                    }
                 )
             }
-        }
 
-        if (!uiState.hasAudioPermission) {
-            PermissionBanner(
-                onRequestPermission = {
-                    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        Manifest.permission.READ_MEDIA_AUDIO
-                    } else {
-                        Manifest.permission.READ_EXTERNAL_STORAGE
-                    }
-                    permissionLauncher.launch(permission)
-                }
-            )
-        }
-
-        when {
-            uiState.hasAudioPermission && selectedTab == 0 -> LocalTab(
-                media      = uiState.localMedia,
-                isLoading  = uiState.isLoadingLocal,
-                isScanning = uiState.isScanning,
-            )
-            else -> PlaceholderTab(label = tabs.getOrElse(selectedTab) { "" })
+            when {
+                uiState.hasAudioPermission && selectedTab == 0 -> LocalTab(
+                    media      = uiState.localMedia,
+                    isLoading  = uiState.isLoadingLocal,
+                    isScanning = uiState.isScanning,
+                )
+                else -> PlaceholderTab(label = tabs.getOrElse(selectedTab) { "" })
+            }
         }
     }
 }
@@ -158,7 +185,6 @@ private fun PlaceholderTab(label: String) {
 
 // ── Componentes ──────────────────────────────────────────────────────────────
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MediaListItem(item: MediaItem) {
     ListItem(

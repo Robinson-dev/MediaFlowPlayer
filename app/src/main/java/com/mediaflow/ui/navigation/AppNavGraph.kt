@@ -22,17 +22,22 @@ fun AppNavGraph(startState: AppStartState) {
                 WelcomeRoute -> NavEntry(key) {
                     WelcomeScreen(
                         onSignInSuccess = {
+                            // Sign-In real: limpia el stack, no hay vuelta atrás a WelcomeScreen
                             backStack.clear()
                             backStack.add(LibraryRoute)
                         },
                         onSkipSignIn = {
-                            backStack.clear()
+                            // Debug skip: deja WelcomeRoute en el stack para poder volver
                             backStack.add(LibraryRoute)
                         },
                     )
                 }
                 LibraryRoute -> NavEntry(key) {
-                    LibraryScreen()
+                    LibraryScreen(
+                        onNavigateUp = if (backStack.size > 1) {
+                            { backStack.removeLastOrNull() }
+                        } else null,
+                    )
                 }
                 else -> NavEntry(Unit) {}
             }
