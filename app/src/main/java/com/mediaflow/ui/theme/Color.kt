@@ -2,10 +2,17 @@ package com.mediaflow.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+// Dark scheme
+val Brand80 = Color(0xFF90CAF9)
+val BrandGrey80 = Color(0xFFB0BEC5)
+val Accent80 = Color(0xFF80DEEA)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+// Light scheme
+val Brand40 = Color(0xFF1565C0)
+val BrandGrey40 = Color(0xFF546E7A)
+val Accent40 = Color(0xFF00838F)
+
+// Surfaces
+val SurfaceDark = Color(0xFF121212)
+val SurfaceVariantDark = Color(0xFF1E1E2E)
+val OnSurfaceDark = Color(0xFFE8E8E8)
