@@ -24,7 +24,11 @@ fun AppNavGraph(startState: AppStartState) {
                         onSignInSuccess = {
                             backStack.clear()
                             backStack.add(LibraryRoute)
-                        }
+                        },
+                        onSkipSignIn = {
+                            backStack.clear()
+                            backStack.add(LibraryRoute)
+                        },
                     )
                 }
                 LibraryRoute -> NavEntry(key) {

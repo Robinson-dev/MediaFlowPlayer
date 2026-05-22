@@ -15,6 +15,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import com.mediaflow.BuildConfig
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -69,6 +71,7 @@ class WelcomeViewModel @Inject constructor(
 @Composable
 fun WelcomeScreen(
     onSignInSuccess: () -> Unit,
+    onSkipSignIn: () -> Unit = {},
     viewModel: WelcomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -138,6 +141,16 @@ fun WelcomeScreen(
                     )
                 } else {
                     Text("Continuar con Google")
+                }
+            }
+
+            if (BuildConfig.DEBUG) {
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onSkipSignIn) {
+                    Text(
+                        text = "Saltar (Debug)",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
