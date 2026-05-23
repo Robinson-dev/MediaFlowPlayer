@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +55,7 @@ import java.util.concurrent.TimeUnit
 @Composable
 fun LibraryScreen(
     onNavigateUp: (() -> Unit)? = null,
+    onNavigateToRadio: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -106,6 +108,12 @@ fun LibraryScreen(
                         text = { Text(title) },
                     )
                 }
+                Tab(
+                    selected = false,
+                    onClick = onNavigateToRadio,
+                    icon = { Icon(Icons.Filled.Radio, contentDescription = null) },
+                    text = { Text("Radio") },
+                )
             }
 
             if (!uiState.hasAudioPermission) {

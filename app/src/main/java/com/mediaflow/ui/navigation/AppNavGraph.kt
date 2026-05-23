@@ -20,6 +20,7 @@ import com.mediaflow.ui.components.MiniPlayer
 import com.mediaflow.ui.feature.library.LibraryScreen
 import com.mediaflow.ui.feature.player.PlayerScreen
 import com.mediaflow.ui.feature.player.PlayerViewModel
+import com.mediaflow.ui.feature.radio.RadioScreen
 import com.mediaflow.ui.feature.welcome.WelcomeScreen
 
 @Composable
@@ -53,10 +54,16 @@ fun AppNavGraph(startState: AppStartState) {
                             onNavigateUp = if (backStack.size > 1) {
                                 { backStack.removeLastOrNull() }
                             } else null,
+                            onNavigateToRadio = { backStack.add(RadioRoute) },
                         )
                     }
                     PlayerRoute -> NavEntry(key) {
                         PlayerScreen(
+                            onNavigateUp = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    RadioRoute -> NavEntry(key) {
+                        RadioScreen(
                             onNavigateUp = { backStack.removeLastOrNull() },
                         )
                     }

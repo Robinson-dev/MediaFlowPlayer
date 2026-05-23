@@ -11,10 +11,14 @@ import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.mediaflow.domain.usecase.radio.GetNationalPresetsUseCase
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MediaFlowPlaybackService : MediaLibraryService() {
+
+    @Inject lateinit var nationalPresetsUseCase: GetNationalPresetsUseCase
 
     private lateinit var player: ExoPlayer
     private lateinit var mediaSession: MediaLibrarySession
@@ -61,6 +65,24 @@ class MediaFlowPlaybackService : MediaLibraryService() {
                 "ROOT" -> ImmutableList.of(
                     browseNode("recent", "Recientes"),
                     browseNode("library", "Biblioteca"),
+                    browseNode("playlists", "Playlists"),
+                    browseNode("radio", "Radio"),
+                )
+                "radio" -> ImmutableList.copyOf(
+                    nationalPresetsUseCase().map { station ->
+                        MediaItem.Builder()
+                            .setMediaId("radio:${station.id}")
+                            .setUri(station.streamUrl)
+                            .setMediaMetadata(
+                                MediaMetadata.Builder()
+                                    .setTitle(station.name.take(120))
+                                    .setArtist(station.country)
+                                    .setIsPlayable(true)
+                                    .setIsBrowsable(false)
+                                    .build()
+                            )
+                            .build()
+                    }
                 )
                 else -> ImmutableList.of()
             }
