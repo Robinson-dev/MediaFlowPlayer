@@ -1,13 +1,16 @@
 package com.mediaflow.data.repository
 
 import com.mediaflow.core.util.Result
+import com.mediaflow.data.local.dao.RadioStationDao
+import com.mediaflow.data.local.entity.toDomain
+import com.mediaflow.data.local.entity.toEntity
 import com.mediaflow.data.radio.RadioApiException
 import com.mediaflow.data.radio.RadioBrowserApiClient
 import com.mediaflow.data.radio.toDomain
 import com.mediaflow.domain.model.RadioStation
 import com.mediaflow.domain.repository.RadioRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,6 +18,7 @@ import javax.inject.Singleton
 @Singleton
 class RadioRepositoryImpl @Inject constructor(
     private val apiClient: RadioBrowserApiClient,
+    private val dao: RadioStationDao,
 ) : RadioRepository {
 
     override suspend fun searchStations(query: String, limit: Int): Result<List<RadioStation>> =
@@ -26,11 +30,13 @@ class RadioRepositoryImpl @Inject constructor(
     override suspend fun getPopularTags(limit: Int): Result<List<String>> =
         safeCall { apiClient.getPopularTags(limit).map { it.name } }
 
-    // Implemented in Bloque K once RadioStationDao is available
-    override fun getFavoriteStations(): Flow<List<RadioStation>> = flowOf(emptyList())
+    override fun getFavoriteStations(): Flow<List<RadioStation>> =
+        dao.getAllFavorites().map { list -> list.map { it.toDomain() } }
 
-    // Implemented in Bloque K once RadioStationDao is available
-    override suspend fun toggleFavorite(station: RadioStation) = Unit
+    override suspend fun toggleFavorite(station: RadioStation) {
+        if (dao.isFavorite(station.id)) dao.delete(station.id)
+        else dao.insert(station.toEntity())
+    }
 
     private suspend fun <T> safeCall(block: suspend () -> T): Result<T> =
         try {

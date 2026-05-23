@@ -6,7 +6,9 @@ import androidx.room.RoomDatabase
 import com.mediaflow.data.local.dao.CacheDao
 import com.mediaflow.data.local.dao.MediaDao
 import com.mediaflow.data.local.dao.PlaylistDao
+import com.mediaflow.data.local.dao.RadioStationDao
 import com.mediaflow.data.local.database.AppDatabase
+import com.mediaflow.data.local.database.MIGRATION_1_2
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -23,6 +25,7 @@ object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "mediaflow.db")
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .addMigrations(MIGRATION_1_2)
             .build()
 
     @Provides
@@ -33,4 +36,7 @@ object DatabaseModule {
 
     @Provides
     fun provideCacheDao(db: AppDatabase): CacheDao = db.cacheDao()
+
+    @Provides
+    fun provideRadioStationDao(db: AppDatabase): RadioStationDao = db.radioStationDao()
 }
