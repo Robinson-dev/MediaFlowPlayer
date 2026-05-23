@@ -10,4 +10,5 @@ interface RadioRepository {
     suspend fun getPopularTags(limit: Int = 50): Result<List<String>>
     fun getFavoriteStations(): Flow<List<RadioStation>>
     suspend fun toggleFavorite(station: RadioStation)
+    fun getNationalPresets(): List<RadioStation>
 }

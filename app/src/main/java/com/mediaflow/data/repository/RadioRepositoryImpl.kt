@@ -4,6 +4,7 @@ import com.mediaflow.core.util.Result
 import com.mediaflow.data.local.dao.RadioStationDao
 import com.mediaflow.data.local.entity.toDomain
 import com.mediaflow.data.local.entity.toEntity
+import com.mediaflow.data.radio.CHILEAN_RADIO_PRESETS
 import com.mediaflow.data.radio.RadioApiException
 import com.mediaflow.data.radio.RadioBrowserApiClient
 import com.mediaflow.data.radio.toDomain
@@ -37,6 +38,8 @@ class RadioRepositoryImpl @Inject constructor(
         if (dao.isFavorite(station.id)) dao.delete(station.id)
         else dao.insert(station.toEntity())
     }
+
+    override fun getNationalPresets(): List<RadioStation> = CHILEAN_RADIO_PRESETS
 
     private suspend fun <T> safeCall(block: suspend () -> T): Result<T> =
         try {
