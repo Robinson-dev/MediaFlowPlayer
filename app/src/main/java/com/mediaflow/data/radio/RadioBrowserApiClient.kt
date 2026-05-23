@@ -14,27 +14,25 @@ class RadioBrowserApiClient @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
-    private companion object {
-        const val BASE_URL = "https://de1.api.radio-browser.info"
-    }
+    internal var baseUrl = "https://de1.api.radio-browser.info"
 
     suspend fun searchStations(query: String, limit: Int): List<RadioStationDto> =
         withContext(Dispatchers.IO) {
-            val url = "$BASE_URL/json/stations/search" +
+            val url = "$baseUrl/json/stations/search" +
                 "?name=${query.encode()}&limit=$limit&order=clickcount&hidebroken=true"
             get(url)
         }
 
     suspend fun getByTag(tag: String, limit: Int): List<RadioStationDto> =
         withContext(Dispatchers.IO) {
-            val url = "$BASE_URL/json/stations/bytag/${tag.encode()}" +
+            val url = "$baseUrl/json/stations/bytag/${tag.encode()}" +
                 "?limit=$limit&order=clickcount&hidebroken=true"
             get(url)
         }
 
     suspend fun getPopularTags(limit: Int): List<RadioTagDto> =
         withContext(Dispatchers.IO) {
-            val url = "$BASE_URL/json/tags?order=stationcount&limit=$limit&hidebroken=true"
+            val url = "$baseUrl/json/tags?order=stationcount&limit=$limit&hidebroken=true"
             get(url)
         }
 
