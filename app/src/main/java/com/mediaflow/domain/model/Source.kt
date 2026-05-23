@@ -1,3 +1,3 @@
 package com.mediaflow.domain.model
 
-enum class Source { LOCAL, DRIVE }
+enum class Source { LOCAL, DRIVE, RADIO }
