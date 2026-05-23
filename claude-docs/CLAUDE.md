@@ -87,13 +87,13 @@ com.mediaflow/
 └── ui/
     ├── theme/                     # Color.kt, Type.kt, Shape.kt, Spacing.kt, Theme.kt
     ├── navigation/                # AppNavGraph.kt, Routes.kt (Navigation 3)
-    ├── components/                # MiniPlayer (AnimatedVisibility global), MediaCard, PlaylistChip
+    ├── components/                # MiniPlayer, RadioStationCard, MediaCard, PlaylistChip
     └── feature/
-        ├── library/               # LibraryScreen + LibraryViewModel
+        ├── library/               # LibraryScreen (tabs: Local·Drive·Playlists + Radio→navega) + LibraryViewModel
         ├── drive/                 # DriveScreen + DriveViewModel
         ├── player/                # PlayerScreen + PlayerViewModel
         ├── playlist/              # PlaylistScreen + PlaylistViewModel
-        ├── radio/                 # RadioScreen + RadioViewModel
+        ├── radio/                 # RadioScreen (tabs: Buscar·Género·Favoritos) + RadioViewModel + RadioUiState
         ├── search/                # SearchScreen + SearchViewModel
         └── settings/              # SettingsScreen + SettingsViewModel
 ```
@@ -364,6 +364,10 @@ GET /json/tags?order=stationcount&limit=50&hidebroken=true
 - Campos vacíos `""` en lugar de `null` — el mapper usa `takeIf { it.isNotBlank() }`.
 - `tags` llega como CSV `"jazz,blues"` → `split(",").map { it.trim() }.filter { it.isNotBlank() }`.
 
+**Presets Chile:** `ChileanRadioPresets.kt` — 8 emisoras curadas con `id = "preset-*"`. Se muestran en la tab Buscar cuando `searchQuery` está vacío, y como hijos del nodo `"radio"` en el browse tree de Auto. Sin llamada de red, disponibles offline.
+
+**`isFavorite` en resultados de búsqueda:** los ítems del API siempre tienen `isFavorite = false`. La `RadioScreen` mantiene `favoriteIds: Set<String>` derivado del `Flow<List<RadioStation>>` de Room y lo pasa a cada `RadioStationCard`. Nunca confiar en `station.isFavorite` para mostrar el estado del corazón.
+
 **OkHttpClient separado `@RadioApi`** (definido en `RadioModule`):
 ```kotlin
 // Radio NO usa OAuth — instancia separada del cliente de Drive
@@ -379,6 +383,23 @@ Nunca inyectar el `OkHttpClient` de Drive en `RadioBrowserApiClient`.
 ```kotlin
 val isLiveStream = playerState.durationMs <= 0L || playerState.durationMs == Long.MIN_VALUE
 // En PlayerScreen: si isLiveStream → ocultar Slider, mostrar chip "EN VIVO"
+// MiniPlayer ya lo maneja: if (playerState.durationMs > 0) { LinearProgressIndicator(...) }
+```
+
+**Navegación Radio:**
+- `LibraryScreen` tiene tab "Radio" (ícono `Icons.Filled.Radio`) que llama `onNavigateToRadio()` → push `RadioRoute`.
+- `RadioScreen` es ruta independiente con `TopAppBar` propio y botón back.
+- El tab Radio en LibraryScreen nunca queda "seleccionado" (navega inmediatamente).
+
+**`RadioUiState`:**
+```kotlin
+data class RadioUiState(
+    val searchQuery: String, val searchResults: List<RadioStation>,
+    val isSearchLoading: Boolean, val genreResults: List<RadioStation>,
+    val isGenreLoading: Boolean, val popularTags: List<String>,
+    val selectedTag: String?, val nationalPresets: List<RadioStation>, val error: String?
+)
+// RadioViewModel.favorites es StateFlow separado (desde Room, no en RadioUiState)
 ```
 
 ---
