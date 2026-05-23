@@ -27,6 +27,7 @@ y caché inteligente de favoritos desde Drive.
 | Drive | Google Drive API v3 | — |
 | Background sync | WorkManager | 2.9+ |
 | Navigation | Navigation 3 (Jetpack) | ver SKILL navigation-3 |
+| JSON | kotlinx.serialization | 1.7.3+ |
 | Min SDK | 26 (Android 8.0) | — |
 | Target SDK | 35 | — |
 | AGP | 9.x | ver SKILL agp-9-upgrade |
@@ -51,7 +52,7 @@ Service Layer   →  MediaLibraryService (extiende MediaSessionService), CacheSy
 ```
 com.mediaflow/
 ├── core/
-│   ├── di/                        # Módulos Hilt (AppModule, MediaModule, DriveModule)
+│   ├── di/                        # AppModule, DatabaseModule, NetworkModule, AuthModule, PlayerModule, RepositoryModule, RadioModule (@RadioApi qualifier aquí)
 │   ├── media/                     # MediaFlowPlaybackService, PlayerController (singleton)
 │   ├── network/                   # OkHttp con OAuthAuthenticator para Drive
 │   ├── security/                  # TokenManager (EncryptedSharedPreferences)
@@ -59,26 +60,28 @@ com.mediaflow/
 │
 ├── data/
 │   ├── local/
-│   │   ├── dao/                   # MediaDao, PlaylistDao, CacheDao
-│   │   ├── entity/                # MediaEntity, PlaylistEntity, PlaylistItemEntity, CacheEntry
+│   │   ├── dao/                   # MediaDao, PlaylistDao, CacheDao, RadioStationDao
+│   │   ├── entity/                # MediaEntity, PlaylistEntity, PlaylistItemEntity, CacheEntry, RadioStationEntity
 │   │   ├── mapper/                # Entity ↔ Domain mappers
-│   │   └── database/              # AppDatabase.kt (WAL, versión 1)
+│   │   └── database/              # AppDatabase.kt (WAL, versión 2), Migration_1_2.kt
 │   ├── mediastore/                # LocalMediaDataSource (MediaStore API)
 │   ├── drive/
 │   │   ├── DriveApiClient.kt      # Drive API v3 wrapper
 │   │   ├── DriveAuthManager.kt    # Google Credential Manager + Authorization
 │   │   └── DrivePollingSource.kt  # Flow<List<DriveFile>> con retry + backoff
+│   ├── radio/                     # RadioBrowserApiClient, RadioBrowserDto.kt, RadioStationMapper.kt — OkHttp + kotlinx.serialization, sin OAuth
 │   ├── cache/                     # CacheDataSource, CacheSyncWorker
-│   └── repository/                # MediaRepositoryImpl, DriveRepositoryImpl, PlaylistRepositoryImpl
+│   └── repository/                # MediaRepositoryImpl, DriveRepositoryImpl, PlaylistRepositoryImpl, RadioRepositoryImpl
 │
 ├── domain/
-│   ├── model/                     # MediaItem, Playlist, DriveFile, Source, PlayerState
-│   ├── repository/                # MediaRepository, DriveRepository, PlaylistRepository (interfaces)
+│   ├── model/                     # MediaItem, Playlist, DriveFile, Source, PlayerState, RadioStation
+│   ├── repository/                # MediaRepository, DriveRepository, PlaylistRepository, RadioRepository (interfaces)
 │   └── usecase/
 │       ├── media/                 # GetLocalMediaUseCase, ScanLocalLibraryUseCase
 │       ├── drive/                 # GetDriveMediaUseCase, ObserveDriveChangesUseCase, GetDriveStreamUrlUseCase
 │       ├── player/                # PlayMediaUseCase, GetPlayerStateUseCase
 │       ├── playlist/              # GetPlaylistsUseCase, CreatePlaylistUseCase, AddToPlaylistUseCase
+│       ├── radio/                 # SearchRadioStationsUseCase, GetRadioByGenreUseCase, GetFavoriteRadiosUseCase, ToggleRadioFavoriteUseCase, PlayRadioUseCase
 │       └── cache/                 # SyncFavoritesUseCase, ClearExpiredCacheUseCase, GetCacheStatsUseCase
 │
 └── ui/
@@ -90,13 +93,17 @@ com.mediaflow/
         ├── drive/                 # DriveScreen + DriveViewModel
         ├── player/                # PlayerScreen + PlayerViewModel
         ├── playlist/              # PlaylistScreen + PlaylistViewModel
+        ├── radio/                 # RadioScreen + RadioViewModel
         ├── search/                # SearchScreen + SearchViewModel
         └── settings/              # SettingsScreen + SettingsViewModel
 ```
 
 ---
 
-## Entidades Room — versión 1
+## Entidades Room — versión actual
+
+**v1** → media_items, playlists, playlist_items, cache_entries
+**v2** → + radio_stations (Migration_1_2, Bloque K de Fase 2.5)
 
 ```kotlin
 // media_items
@@ -135,6 +142,19 @@ local_path: String
 downloaded_at: Long
 expires_at: Long          // downloaded_at + 30 días por defecto
 size_bytes: Long
+
+// radio_stations  ← v2, Migration_1_2
+id: String (PK, = stationuuid de RadioBrowser)
+name: String
+streamUrl: String         // url_resolved — NO usar url (puede ser redirección)
+faviconUrl: String?
+tags: String              // CSV: "jazz,blues" — split al mapear a domain
+country: String
+countryCode: String
+language: String?
+codec: String
+bitrate: Int
+addedAt: Long
 ```
 
 ---
@@ -212,9 +232,11 @@ override fun onSearch(session, browser, query, params): ListenableFuture<Library
 ```
 ROOT
 ├── recent        → últimos 10 reproducidos (last_played_at DESC)
+├── library       → todos los ítems de audio (local + Drive cacheado)
 ├── playlists     → lista de playlists del usuario
-└── library       → todos los ítems de audio (local + Drive cacheado)
+└── radio         → favoritos de radio (RadioStation con isFavorite=true en Room)
 ```
+⚠️ Exactamente 4 nodos — límite máximo del constraint de Auto UX. No agregar más.
 
 **Constraint Android Auto UX (requerido para review de Google):**
 - Máximo 4 ítems en la raíz del browse tree
@@ -320,6 +342,43 @@ Los archivos Drive NO se reproducen con `webContentLink`. El flujo correcto es:
 ```kotlin
 DefaultHttpDataSource.Factory()
     .setDefaultRequestProperties(mapOf("Authorization" to "Bearer ${tokenManager.getAccessToken()}"))
+```
+
+---
+
+## Radio Internet — RadioBrowser API
+
+**URL base:** `https://de1.api.radio-browser.info` (producción: `https://all.api.radio-browser.info`)
+**Auth:** ninguna. `User-Agent: MediaFlowPlayer/1.0` obligatorio por política de RadioBrowser.
+**JSON:** `kotlinx.serialization` con `ignoreUnknownKeys = true` y `coerceInputValues = true`.
+
+**Endpoints usados:**
+```
+GET /json/stations/search?name={q}&limit=30&order=clickcount&hidebroken=true
+GET /json/stations/bytag/{tag}?limit=30&order=clickcount&hidebroken=true
+GET /json/tags?order=stationcount&limit=50&hidebroken=true
+```
+
+**Reglas críticas:**
+- Usar **siempre** `url_resolved`, no `url` — el campo `url` puede ser una playlist PLS/M3U.
+- Campos vacíos `""` en lugar de `null` — el mapper usa `takeIf { it.isNotBlank() }`.
+- `tags` llega como CSV `"jazz,blues"` → `split(",").map { it.trim() }.filter { it.isNotBlank() }`.
+
+**OkHttpClient separado `@RadioApi`** (definido en `RadioModule`):
+```kotlin
+// Radio NO usa OAuth — instancia separada del cliente de Drive
+@Provides @Singleton @RadioApi
+fun provideRadioOkHttpClient(): OkHttpClient = OkHttpClient.Builder()
+    .connectTimeout(10, TimeUnit.SECONDS)
+    .readTimeout(15, TimeUnit.SECONDS)
+    .build()
+```
+Nunca inyectar el `OkHttpClient` de Drive en `RadioBrowserApiClient`.
+
+**Streams infinitos — detección en UI:**
+```kotlin
+val isLiveStream = playerState.durationMs <= 0L || playerState.durationMs == Long.MIN_VALUE
+// En PlayerScreen: si isLiveStream → ocultar Slider, mostrar chip "EN VIVO"
 ```
 
 ---
@@ -471,9 +530,14 @@ class GetAppStartStateUseCase @Inject constructor(
 sealed class Result<out T> {
     data class Success<T>(val data: T) : Result<T>()
     data class Error(val exception: Throwable, val message: String? = null) : Result<Nothing>()
-    object Loading : Result<Nothing>()
+    data object Loading : Result<Nothing>()
 }
-// Todos los Repository impl usan safeCall{}
+// Todos los Repository impl usan safeCall{} — patrón:
+private suspend fun <T> safeCall(block: suspend () -> T): Result<T> =
+    try { Result.Success(block()) }
+    catch (e: IOException) { Result.Error(e, "Sin conexión a internet") }
+    catch (e: Exception)   { Result.Error(e, e.message ?: "Error inesperado") }
+
 // Todos los ViewModel mapean Result a UiState sealed class
 // La UI NUNCA recibe excepciones crudas
 ```
@@ -516,11 +580,13 @@ Ver `android-skills-dev-android.md` en el proyecto. Aplicar:
 | **1** | Setup + Hilt + Room + Auth Google (2 pasos) | App compila, Sign-In funciona, token Drive obtenido |
 | **2** | Biblioteca local (MediaStore + delta scan + permisos) | Lista audios, modo Drive-only si sin permisos |
 | **3** | Reproductor core (Media3 + MediaLibraryService + Auto) | Background OK, Auto funciona en DHU emulador |
+| **2.5** | Radio Internet (RadioBrowser API + Room v2) | Búsqueda, stream en background, favoritos offline |
 | **4** | Google Drive (stream autenticado + polling con retry) | Lista y reproduce stream Drive |
 | **5** | Playlists + Caché inteligente (límite configurable) | CRUD playlists, favoritos offline |
 | **6** | Polish: Wear OS + FTS5 + edge-to-edge + release | App publicable, review Auto enviada |
 
 **MVP = Fases 1 + 2 + 3 + 4**
+**Fase 2.5 puede implementarse tras Fase 3, en paralelo con Fase 4.**
 
 ---
 
@@ -541,9 +607,9 @@ Ver `android-skills-dev-android.md` en el proyecto. Aplicar:
 ## Archivos de documentación del proyecto
 
 ```
-CLAUDE.md                          ← este archivo (contexto maestro para Claude Code)
-docs/spec.md                       ← spec ejecutable con RF, RNF, user stories
-docs/roadmap.md                    ← fases con entregables demostrables
-docs/checklist-fase-1.md           ← 52 tareas atómicas con DoD para Fase 1
-docs/decisions/ADRs.md             ← 8 decisiones arquitecturales críticas
+claude-docs/CLAUDE.md                        ← este archivo (contexto maestro)
+claude-docs/roadmap.md                       ← fases con entregables demostrables
+claude-docs/checklist-fase-1.md              ← tareas T-001–T-069 (Fase 1)
+claude-docs/checklist-fase-2.5-radio.md     ← tareas T-100–T-127 (Fase 2.5 Radio)
+claude-docs/ADRs.md                          ← decisiones arquitecturales
 ```

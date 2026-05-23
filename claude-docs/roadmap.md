@@ -110,6 +110,68 @@ Tap en un ítem inicia reproducción (aunque sea básica, sin background todaví
 
 ---
 
+## Fase 2.5 — Radio Internet
+**Duración estimada:** 1 semana
+**Depende de:** Fase 1 ✅ (Room + Hilt) · Fase 3 ✅ (MediaFlowPlaybackService + PlayerController)
+**NO depende de:** Fase 2 — puede implementarse en paralelo o después de Fase 3.
+**Objetivo:** El usuario puede buscar y escuchar emisoras de radio de internet vía RadioBrowser API (gratuita, 30.000+ emisoras).
+
+### Entregable demostrable
+Tab "Radio" en LibraryScreen. Búsqueda por nombre y browse por género.
+Tap en emisora → stream reproduce en background. Favoritos persisten en Room.
+Emisoras favoritas accesibles desde Android Auto.
+
+### Tareas
+
+Ver checklist detallado: `claude-docs/checklist-fase-2.5-radio.md` (T-100 a T-127)
+
+#### Bloque J — Data (RadioBrowser API)
+- [ ] T-100 Agregar `kotlinx.serialization` + `okhttp-mockwebserver` a libs.versions.toml
+- [ ] T-101 `RadioBrowserDto.kt` — clases `@Serializable` para JSON response
+- [ ] T-102 `RadioStation.kt` — domain model (sin Android)
+- [ ] T-103 `RadioRepository.kt` — interfaz domain (search, byTag, favorites CRUD)
+- [ ] T-104 `RadioBrowserApiClient.kt` — OkHttp calls a de1.api.radio-browser.info
+- [ ] T-105 `RadioStationMapper.kt` — DTO → domain (maneja campos vacíos vs null)
+- [ ] T-106 `RadioRepositoryImpl.kt` — implementación data layer
+- [ ] T-107 `RadioModule.kt` — Hilt bindings + `@RadioApi` OkHttpClient separado
+
+#### Bloque K — Room v1→v2
+- [ ] T-110 `RadioStationEntity.kt` + mappers entity ↔ domain
+- [ ] T-111 `RadioStationDao.kt` — insert, delete, getAllFavorites: Flow, isFavorite
+- [ ] T-112 `Migration_1_2.kt` — CREATE TABLE radio_stations (no destructivo)
+- [ ] T-113 `AppDatabase` v2 — agregar entidad + migration + nuevo DAO
+- [ ] T-114 `DatabaseModule` — proveer `RadioStationDao`
+
+#### Bloque L — UseCases
+- [ ] T-115 `SearchRadioStationsUseCase` — query vacío → lista vacía sin llamada de red
+- [ ] T-116 `GetRadioByGenreUseCase`
+- [ ] T-117 `GetFavoriteRadiosUseCase` → `Flow<List<RadioStation>>` desde Room
+- [ ] T-118 `ToggleRadioFavoriteUseCase` — guarda/borra en Room (idempotente)
+- [ ] T-119 `PlayRadioUseCase` — crea `MediaItem` con `url_resolved` + metadata
+
+#### Bloque M — UI
+- [ ] T-120 `RadioStationCard` componente (favicon, nombre, país, codec, bitrate, ♡)
+- [ ] T-121 `RadioScreen` — 3 tabs: Buscar · Género · Favoritos
+- [ ] T-122 `RadioViewModel` — StateFlow<RadioUiState> + Flow favoritos
+- [ ] T-123 Integrar en AppNavGraph + tab Radio en LibraryScreen
+- [ ] T-124 Android Auto: nodo "Radio" en browse tree → lista favoritos
+
+#### Bloque N — Tests + DoD
+- [ ] T-125 `RadioRepositoryImplTest` con MockWebServer (4 casos)
+- [ ] T-126 `RadioViewModelTest` con fake repository + Turbine (4 casos)
+- [ ] T-127 DoD: stream en background, favoritos persisten, migration no rompe datos, Auto funciona
+
+### DoD de la Fase
+- [ ] Búsqueda "jazz" retorna emisoras en < 2s
+- [ ] Stream reproduce en background (prueba: presionar Home, música continúa)
+- [ ] Favorito guardado persiste tras kill + reabrir app
+- [ ] Sin conexión: Tab Favoritos funciona offline, Buscar/Género muestran error claro
+- [ ] Room migration 1→2: instalar sobre v1 existente no pierde datos de `media_items`
+- [ ] DHU Android Auto: nodo Radio → favoritos → reproducción funcional
+- [ ] `PlayerScreen`: SeekBar oculta/deshabilitada para streams (duración infinita)
+
+---
+
 ## Fase 3 — Reproductor Core
 **Duración estimada:** 2–3 semanas
 **Depende de:** Fase 2 completa
@@ -304,15 +366,18 @@ Ideas candidatas (no comprometidas):
 ## Dependencias entre fases
 
 ```
-Fase 1 ──────────────────────────────────┐
-   └── Fase 2 ──────────────────────────┐│
-          └── Fase 3 ──────────────┐    ││
-Fase 1 ──────────────── Fase 4 ───┤    ││
-                                   └── Fase 5 ── Fase 6
+Fase 1 ─────────────────────────────────────────────────────┐
+   └── Fase 2 (Biblioteca local) ──────────────────────────┐│
+          └── Fase 3 (Reproductor) ──────────────┐         ││
+                  └── Fase 2.5 (Radio) ──────────┤         ││
+Fase 1 ────────────────────────── Fase 4 (Drive)─┤         ││
+                                                  └── Fase 5 ── Fase 6
 ```
 
-Fase 3 y Fase 4 pueden desarrollarse en paralelo si hay dos personas.
-En solitario: completar Fase 3 antes de empezar Fase 4.
+- **Fase 2.5 depende de Fase 3** (necesita `PlayerController` para reproducir streams).
+- Fase 3 y Fase 4 pueden desarrollarse en paralelo si hay dos personas.
+- En solitario: completar Fase 3 → Fase 2.5 → Fase 4 → Fase 5 → Fase 6.
+- Fase 2.5 NO depende de Fase 2 (no usa MediaStore ni archivos locales).
 
 ---
 
