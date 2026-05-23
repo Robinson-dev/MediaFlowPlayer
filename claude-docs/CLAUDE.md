@@ -368,6 +368,10 @@ GET /json/tags?order=stationcount&limit=50&hidebroken=true
 
 **`isFavorite` en resultados de búsqueda:** los ítems del API siempre tienen `isFavorite = false`. La `RadioScreen` mantiene `favoriteIds: Set<String>` derivado del `Flow<List<RadioStation>>` de Room y lo pasa a cada `RadioStationCard`. Nunca confiar en `station.isFavorite` para mostrar el estado del corazón.
 
+**`RadioBrowserApiClient.baseUrl`** es `internal var` (default `"https://de1.api.radio-browser.info"`).
+En tests se sobreescribe con la URL del `MockWebServer` antes de cualquier llamada.
+No modificar en producción.
+
 **OkHttpClient separado `@RadioApi`** (definido en `RadioModule`):
 ```kotlin
 // Radio NO usa OAuth — instancia separada del cliente de Drive
@@ -401,6 +405,40 @@ data class RadioUiState(
 )
 // RadioViewModel.favorites es StateFlow separado (desde Room, no en RadioUiState)
 ```
+
+---
+
+## Tests de radio — estructura y patrones (Bloque N)
+
+**Unit tests en `app/src/test/`:**
+
+```
+com.mediaflow.data.repository.RadioRepositoryImplTest   (T-125)
+  → MockWebServer + RadioBrowserApiClient real + FakeRadioStationDao
+  → 4 casos: búsqueda OK, tags CSV, favicon vacío→null, HTTP 500→Result.Error
+
+com.mediaflow.ui.feature.radio.RadioViewModelTest       (T-126)
+  → FakeRadioRepository + FakePlayerRepository + Turbine
+  → 4 casos: estados de carga, query en blanco sin red, error state, toggleFavorite→Flow
+```
+
+**Patrón FakeRadioStationDao** (no MockK) — implementa `RadioStationDao` con `mutableMapOf`:
+```kotlin
+class FakeRadioStationDao : RadioStationDao {
+    private val store = mutableMapOf<String, RadioStationEntity>()
+    override suspend fun insert(s: RadioStationEntity) { store[s.id] = s }
+    override suspend fun delete(id: String) { store.remove(id) }
+    override fun getAllFavorites() = flowOf(store.values.toList())
+    override suspend fun isFavorite(id: String) = store.containsKey(id)
+}
+```
+
+**Test dispatcher:** `StandardTestDispatcher` + `Dispatchers.setMain(testDispatcher)` en `@Before`.
+Usar `advanceTimeBy(600)` para superar el debounce de 500ms de la búsqueda, luego `advanceUntilIdle()`.
+
+**Dependencias test (ya configuradas en `build.gradle.kts`):**
+- `testImplementation`: junit, mockk, turbine, truth, kotlinx-coroutines-test, okhttp-mockwebserver
+- `androidTestImplementation`: room-testing, turbine, truth, kotlinx-coroutines-test, junit, espresso
 
 ---
 
@@ -596,18 +634,18 @@ Ver `android-skills-dev-android.md` en el proyecto. Aplicar:
 
 ## Fases de desarrollo
 
-| Fase | Contenido | DoD |
-|---|---|---|
-| **1** | Setup + Hilt + Room + Auth Google (2 pasos) | App compila, Sign-In funciona, token Drive obtenido |
-| **2** | Biblioteca local (MediaStore + delta scan + permisos) | Lista audios, modo Drive-only si sin permisos |
-| **3** | Reproductor core (Media3 + MediaLibraryService + Auto) | Background OK, Auto funciona en DHU emulador |
-| **2.5** | Radio Internet (RadioBrowser API + Room v2) | Búsqueda, stream en background, favoritos offline |
-| **4** | Google Drive (stream autenticado + polling con retry) | Lista y reproduce stream Drive |
-| **5** | Playlists + Caché inteligente (límite configurable) | CRUD playlists, favoritos offline |
-| **6** | Polish: Wear OS + FTS5 + edge-to-edge + release | App publicable, review Auto enviada |
+| Fase | Contenido | Estado | DoD |
+|---|---|---|---|
+| **1** | Setup + Hilt + Room + Auth Google (2 pasos) | ✅ Completa | App compila, Sign-In funciona, token Drive obtenido |
+| **2** | Biblioteca local (MediaStore + delta scan + permisos) | ✅ Completa | Lista audios, modo Drive-only si sin permisos |
+| **3** | Reproductor core (Media3 + MediaLibraryService + Auto) | ✅ Completa | Background OK, Auto funciona en DHU emulador |
+| **2.5** | Radio Internet (RadioBrowser API + Room v2) | ✅ Completa | Búsqueda, stream en background, favoritos offline, 8 tests |
+| **4** | Google Drive (stream autenticado + polling con retry) | ⏳ Pendiente | Lista y reproduce stream Drive |
+| **5** | Playlists + Caché inteligente (límite configurable) | ⏳ Pendiente | CRUD playlists, favoritos offline |
+| **6** | Polish: Wear OS + FTS5 + edge-to-edge + release | ⏳ Pendiente | App publicable, review Auto enviada |
 
-**MVP = Fases 1 + 2 + 3 + 4**
-**Fase 2.5 puede implementarse tras Fase 3, en paralelo con Fase 4.**
+**MVP = Fases 1 + 2 + 3 + 4**  
+**Completadas: 1, 2, 3, 2.5. Siguiente: Fase 4 (Google Drive).**
 
 ---
 
