@@ -4,6 +4,7 @@ import com.mediaflow.data.local.dao.MediaDao
 import com.mediaflow.data.local.entity.MediaEntity
 import com.mediaflow.data.mediastore.LocalMediaFile
 import com.mediaflow.domain.model.MediaItem
+import com.mediaflow.domain.model.MediaType
 import com.mediaflow.domain.model.Source
 import java.util.UUID
 
@@ -22,6 +23,7 @@ fun MediaEntity.toMediaItem(): MediaItem = MediaItem(
     lastPlayedAt  = lastPlayedAt,
     fileModifiedAt = fileModifiedAt,
     createdAt     = createdAt,
+    mediaType     = runCatching { MediaType.valueOf(mediaType) }.getOrElse { MediaType.AUDIO },
 )
 
 // Para ítems nuevos detectados en MediaStore
@@ -40,6 +42,7 @@ fun LocalMediaFile.toNewEntity(): MediaEntity = MediaEntity(
     lastPlayedAt   = null,
     fileModifiedAt = dateModified,
     createdAt      = System.currentTimeMillis(),
+    mediaType      = MediaType.fromMimeType(mimeType).name,
 )
 
 // Para ítems ya existentes — preserva id, isFavorite, lastPlayedAt, createdAt
@@ -58,4 +61,5 @@ fun LocalMediaFile.toUpdatedEntity(existing: MediaDao.LocalFileIndex): MediaEnti
     lastPlayedAt   = existing.last_played_at,
     fileModifiedAt = dateModified,
     createdAt      = existing.created_at,
+    mediaType      = MediaType.fromMimeType(mimeType).name,
 )

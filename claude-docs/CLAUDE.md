@@ -442,15 +442,20 @@ Usar `advanceTimeBy(600)` para superar el debounce de 500ms de la búsqueda, lue
 
 ---
 
-## Caché inteligente — límite configurable
+## Caché inteligente — límites separados por tipo
 
-- **Límite default:** 2GB (configurable por el usuario en Ajustes)
-- **Almacenado en:** `DataStore<Preferences>` (clave `cache_limit_bytes`, default `2_147_483_648L`)
-- **Evicción:** LRU por `last_played_at` cuando se supera el límite al encolar nueva descarga
-- **`CacheSyncWorker` antes de descargar:**
+| Tipo | Default | Mínimo | Máximo | Clave DataStore |
+|------|---------|--------|--------|-----------------|
+| Audio | 500 MB | 100 MB | 2 GB | `audio_cache_limit_bytes` |
+| Video | 1.5 GB | 500 MB | 10 GB | `video_cache_limit_bytes` |
+
+Total efectivo por defecto: 2GB (500MB audio + 1.5GB video).
+
+- **Evicción:** LRU por `last_played_at` por tipo — audio y video evictan de sus propios presupuestos
+- **`CacheSyncWorker` / `VideoCacheSyncWorker` antes de descargar:**
   1. Verificar espacio libre en `filesDir` (> 200MB mínimo libre en el dispositivo)
-  2. Verificar suma de `cache_entries.size_bytes` < límite configurado
-  3. Si supera límite: eliminar el ítem cacheado con `last_played_at` más antiguo
+  2. Verificar suma de `cache_entries.size_bytes WHERE cache_type = 'AUDIO'|'VIDEO'` < límite del tipo
+  3. Si supera límite: eliminar el ítem más antiguo del mismo tipo (LRU)
   4. Proceder con la descarga
 
 ---
@@ -641,11 +646,12 @@ Ver `android-skills-dev-android.md` en el proyecto. Aplicar:
 | **3** | Reproductor core (Media3 + MediaLibraryService + Auto) | ✅ Completa | Background OK, Auto funciona en DHU emulador |
 | **2.5** | Radio Internet (RadioBrowser API + Room v2) | ✅ Completa | Búsqueda, stream en background, favoritos offline, 8 tests |
 | **4** | Google Drive (stream autenticado + polling con retry) | ⏳ Pendiente | Lista y reproduce stream Drive |
+| **4.5** | FlowVideo (video HD local + Drive, cache-first, fullscreen) | ⏳ Pendiente | Video local y Drive reproducen, fullscreen funciona, caché separado |
 | **5** | Playlists + Caché inteligente (límite configurable) | ⏳ Pendiente | CRUD playlists, favoritos offline |
 | **6** | Polish: Wear OS + FTS5 + edge-to-edge + release | ⏳ Pendiente | App publicable, review Auto enviada |
 
 **MVP = Fases 1 + 2 + 3 + 4**  
-**Completadas: 1, 2, 3, 2.5. Siguiente: Fase 4 (Google Drive).**
+**Completadas: 1, 2, 3, 2.5. Siguiente: Fase 4 (Google Drive) → Fase 4.5 (FlowVideo).**
 
 ---
 
@@ -670,5 +676,6 @@ claude-docs/CLAUDE.md                        ← este archivo (contexto maestro)
 claude-docs/roadmap.md                       ← fases con entregables demostrables
 claude-docs/checklist-fase-1.md              ← tareas T-001–T-069 (Fase 1)
 claude-docs/checklist-fase-2.5-radio.md     ← tareas T-100–T-127 (Fase 2.5 Radio)
+claude-docs/checklist-flowvideo.md          ← tareas T-200–T-253 (Fase 4.5 FlowVideo)
 claude-docs/ADRs.md                          ← decisiones arquitecturales
 ```
