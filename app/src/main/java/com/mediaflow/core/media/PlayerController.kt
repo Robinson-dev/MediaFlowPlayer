@@ -2,11 +2,16 @@ package com.mediaflow.core.media
 
 import android.content.ComponentName
 import android.content.Context
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.mediaflow.core.util.FlowLog
+import com.mediaflow.domain.model.MediaType
 import com.mediaflow.domain.model.PlayerState
+import com.mediaflow.domain.model.VideoSize
 import com.mediaflow.domain.repository.PlayerRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +29,8 @@ class PlayerController @Inject constructor(
 
     private var controller: MediaController? = null
     private var domainQueue: List<DomainMediaItem> = emptyList()
+    private var videoWasPausedForBackground = false
+    private val surfaceCallbacks = mutableMapOf<SurfaceView, SurfaceHolder.Callback>()
 
     private val _playerState = MutableStateFlow(PlayerState())
     override val playerState: StateFlow<PlayerState> = _playerState.asStateFlow()
@@ -53,6 +60,9 @@ class PlayerController @Inject constructor(
             newPosition: Player.PositionInfo,
             reason: Int,
         ) = syncState()
+        override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+            updateVideoSize(VideoSize(videoSize.width, videoSize.height))
+        }
     }
 
     private fun syncState() {
@@ -60,7 +70,7 @@ class PlayerController @Inject constructor(
         val domainItem = c.currentMediaItem?.mediaId?.let { id ->
             domainQueue.find { it.id == id }
         }
-        _playerState.update {
+        _playerState.update { current ->
             PlayerState(
                 isPlaying       = c.isPlaying,
                 currentItem     = domainItem,
@@ -73,9 +83,15 @@ class PlayerController @Inject constructor(
                 repeatMode      = c.repeatMode.toDomainRepeatMode(),
                 shuffleEnabled  = c.shuffleModeEnabled,
                 isLoading       = c.playbackState == Player.STATE_BUFFERING,
+                // preserve video-specific fields across sync
+                videoSize       = current.videoSize,
+                isFullscreen    = current.isFullscreen,
+                downloadProgress = current.downloadProgress,
             )
         }
     }
+
+    // ── Playback ─────────────────────────────────────────────────────────────
 
     override fun setQueue(items: List<DomainMediaItem>, startIndex: Int) {
         val c = controller ?: return
@@ -86,6 +102,10 @@ class PlayerController @Inject constructor(
     }
 
     override fun play(mediaItem: DomainMediaItem) = setQueue(listOf(mediaItem), 0)
+
+    fun playFromLocalPath(localPath: String, item: DomainMediaItem) {
+        setQueue(listOf(item.copy(filePath = localPath)), 0)
+    }
 
     override fun pause() { controller?.pause() }
     override fun resume() { controller?.play() }
@@ -107,5 +127,76 @@ class PlayerController @Inject constructor(
         val c = controller ?: return
         c.shuffleModeEnabled = !c.shuffleModeEnabled
         syncState()
+    }
+
+    // ── Video surface ─────────────────────────────────────────────────────────
+
+    fun setVideoSurface(surfaceView: SurfaceView) {
+        val callback = object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                controller?.setVideoSurface(holder.surface)
+                if (videoWasPausedForBackground) {
+                    controller?.play()
+                    videoWasPausedForBackground = false
+                    FlowLog.d(PLAYER_TAG, "VIDEO_FOREGROUND_RESUME: mediaId=${_playerState.value.currentItem?.id}")
+                }
+            }
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+            override fun surfaceDestroyed(holder: SurfaceHolder) {}
+        }
+        surfaceCallbacks[surfaceView]?.let { surfaceView.holder.removeCallback(it) }
+        surfaceCallbacks[surfaceView] = callback
+        surfaceView.holder.addCallback(callback)
+        // fast path: surface already valid when composable recomposes
+        surfaceView.holder.surface?.takeIf { it.isValid }?.let { surface ->
+            controller?.setVideoSurface(surface)
+            if (videoWasPausedForBackground) {
+                controller?.play()
+                videoWasPausedForBackground = false
+            }
+        }
+        FlowLog.d(PLAYER_TAG, "VIDEO_SURFACE_ATTACHED: surfaceView=$surfaceView")
+    }
+
+    fun clearVideoSurface() {
+        val current = _playerState.value.currentItem
+        if (current?.mediaType == MediaType.VIDEO && controller?.isPlaying == true) {
+            FlowLog.d(PLAYER_TAG, "VIDEO_BACKGROUND_PAUSE: mediaId=${current.id}")
+            controller?.pause()
+            videoWasPausedForBackground = true
+        }
+        controller?.clearVideoSurface()
+        FlowLog.d(PLAYER_TAG, "VIDEO_SURFACE_CLEARED")
+    }
+
+    // ── Video state ───────────────────────────────────────────────────────────
+
+    fun updateVideoSize(size: VideoSize) {
+        _playerState.update { it.copy(videoSize = size) }
+        FlowLog.d(PLAYER_TAG, "VIDEO_SIZE_CHANGED: width=${size.width}, height=${size.height}, aspectRatio=${size.aspectRatio}")
+    }
+
+    fun toggleFullscreen() {
+        val entering = !_playerState.value.isFullscreen
+        _playerState.update { it.copy(isFullscreen = entering) }
+        if (entering)
+            FlowLog.d(FULLSCREEN_TAG, "FULLSCREEN_ENTER: trigger=MANUAL")
+        else
+            FlowLog.d(FULLSCREEN_TAG, "FULLSCREEN_EXIT: trigger=MANUAL")
+    }
+
+    fun enterFullscreen() {
+        _playerState.update { it.copy(isFullscreen = true) }
+        FlowLog.d(FULLSCREEN_TAG, "FULLSCREEN_ENTER: trigger=AUTO_LANDSCAPE")
+    }
+
+    fun exitFullscreen() {
+        _playerState.update { it.copy(isFullscreen = false) }
+        FlowLog.d(FULLSCREEN_TAG, "FULLSCREEN_EXIT: trigger=AUTO_PORTRAIT")
+    }
+
+    companion object {
+        private const val PLAYER_TAG    = "MediaFlow.Player"
+        private const val FULLSCREEN_TAG = "MediaFlow.Fullscreen"
     }
 }

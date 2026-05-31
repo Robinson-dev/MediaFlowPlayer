@@ -5,6 +5,9 @@ import android.content.Context
 import android.provider.MediaStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
 
 data class LocalMediaFile(
     val uri: String,
@@ -65,6 +68,56 @@ class LocalMediaDataSource @Inject constructor(
                         album        = cursor.getString(albumCol).takeUnless { it == "<unknown>" },
                         durationMs   = cursor.getLong(durationCol),
                         mimeType     = cursor.getString(mimeCol) ?: "audio/mpeg",
+                        sizeBytes    = cursor.getLong(sizeCol),
+                        dateModified = cursor.getLong(dateCol),
+                    )
+                )
+            }
+        }
+
+        return results
+    }
+
+    fun scanVideoFiles(): List<LocalMediaFile> {
+        val projection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.DURATION,
+            MediaStore.Video.Media.MIME_TYPE,
+            MediaStore.Video.Media.SIZE,
+            MediaStore.Video.Media.DATE_MODIFIED,
+        )
+
+        val results = mutableListOf<LocalMediaFile>()
+
+        context.contentResolver.query(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            null,
+            null,
+            "${MediaStore.Video.Media.DISPLAY_NAME} ASC",
+        )?.use { cursor ->
+            val idCol       = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+            val nameCol     = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+            val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+            val mimeCol     = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE)
+            val sizeCol     = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+            val dateCol     = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)
+
+            while (cursor.moveToNext()) {
+                val id  = cursor.getLong(idCol)
+                val uri = ContentUris.withAppendedId(
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id
+                ).toString()
+
+                results.add(
+                    LocalMediaFile(
+                        uri          = uri,
+                        title        = cursor.getString(nameCol) ?: "Sin título",
+                        artist       = null,
+                        album        = null,
+                        durationMs   = cursor.getLong(durationCol),
+                        mimeType     = cursor.getString(mimeCol) ?: "video/mp4",
                         sizeBytes    = cursor.getLong(sizeCol),
                         dateModified = cursor.getLong(dateCol),
                     )

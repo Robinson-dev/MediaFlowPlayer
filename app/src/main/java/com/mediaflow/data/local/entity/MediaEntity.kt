@@ -12,6 +12,7 @@ import com.mediaflow.domain.model.Source
         Index("source"),
         Index("is_favorite"),
         Index(value = ["last_played_at"], orders = [Index.Order.DESC]),
+        Index("media_type"),
     ]
 )
 data class MediaEntity(
@@ -30,4 +31,5 @@ data class MediaEntity(
     @ColumnInfo(name = "last_played_at") val lastPlayedAt: Long?,
     @ColumnInfo(name = "file_modified_at") val fileModifiedAt: Long?,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "media_type", defaultValue = "AUDIO") val mediaType: String = "AUDIO",
 )

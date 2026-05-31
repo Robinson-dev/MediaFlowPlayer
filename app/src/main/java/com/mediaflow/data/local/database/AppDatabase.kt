@@ -21,7 +21,7 @@ import com.mediaflow.data.local.entity.RadioStationEntity
         CacheEntry::class,
         RadioStationEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

@@ -25,4 +25,5 @@ data class CacheEntry(
     @ColumnInfo(name = "downloaded_at") val downloadedAt: Long,
     @ColumnInfo(name = "expires_at") val expiresAt: Long,
     @ColumnInfo(name = "size_bytes") val sizeBytes: Long = 0L,
+    @ColumnInfo(name = "cache_type", defaultValue = "AUDIO") val cacheType: String = "AUDIO",
 )

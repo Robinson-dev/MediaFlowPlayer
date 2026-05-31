@@ -15,4 +15,5 @@ data class MediaItem(
     val lastPlayedAt: Long?,
     val fileModifiedAt: Long?,
     val createdAt: Long,
+    val mediaType: MediaType = MediaType.AUDIO,
 )

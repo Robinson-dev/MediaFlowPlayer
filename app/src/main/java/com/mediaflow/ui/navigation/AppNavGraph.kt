@@ -21,6 +21,7 @@ import com.mediaflow.ui.feature.library.LibraryScreen
 import com.mediaflow.ui.feature.player.PlayerScreen
 import com.mediaflow.ui.feature.player.PlayerViewModel
 import com.mediaflow.ui.feature.radio.RadioScreen
+import com.mediaflow.ui.feature.settings.SettingsScreen
 import com.mediaflow.ui.feature.welcome.WelcomeScreen
 
 @Composable
@@ -54,7 +55,8 @@ fun AppNavGraph(startState: AppStartState) {
                             onNavigateUp = if (backStack.size > 1) {
                                 { backStack.removeLastOrNull() }
                             } else null,
-                            onNavigateToRadio = { backStack.add(RadioRoute) },
+                            onNavigateToRadio    = { backStack.add(RadioRoute) },
+                            onNavigateToSettings = { backStack.add(SettingsRoute) },
                         )
                     }
                     PlayerRoute -> NavEntry(key) {
@@ -67,13 +69,20 @@ fun AppNavGraph(startState: AppStartState) {
                             onNavigateUp = { backStack.removeLastOrNull() },
                         )
                     }
+                    SettingsRoute -> NavEntry(key) {
+                        SettingsScreen(
+                            onNavigateUp = { backStack.removeLastOrNull() },
+                        )
+                    }
                     else -> NavEntry(Unit) {}
                 }
             }
         )
 
         AnimatedVisibility(
-            visible = playerState.currentItem != null && backStack.lastOrNull() != PlayerRoute,
+            visible = playerState.currentItem != null
+                && backStack.lastOrNull() != PlayerRoute
+                && !playerState.isFullscreen,
             enter = slideInVertically { it },
             exit = slideOutVertically { it },
             modifier = Modifier.align(Alignment.BottomCenter),

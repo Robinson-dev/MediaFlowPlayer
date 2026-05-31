@@ -13,4 +13,7 @@ data class PlayerState(
     val shuffleEnabled: Boolean = false,
     val isLoading: Boolean = false,
     val error: String? = null,
+    val videoSize: VideoSize? = null,
+    val isFullscreen: Boolean = false,
+    val downloadProgress: Float? = null,
 )
