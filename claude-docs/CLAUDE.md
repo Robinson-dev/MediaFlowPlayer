@@ -646,12 +646,12 @@ Ver `android-skills-dev-android.md` en el proyecto. Aplicar:
 | **3** | Reproductor core (Media3 + MediaLibraryService + Auto) | ✅ Completa | Background OK, Auto funciona en DHU emulador |
 | **2.5** | Radio Internet (RadioBrowser API + Room v2) | ✅ Completa | Búsqueda, stream en background, favoritos offline, 8 tests |
 | **4** | Google Drive (stream autenticado + polling con retry) | ⏳ Pendiente | Lista y reproduce stream Drive |
-| **4.5** | FlowVideo (video HD local + Drive, cache-first, fullscreen) | ⏳ Pendiente | Video local y Drive reproducen, fullscreen funciona, caché separado |
+| **4.5** | FlowVideo (video HD local + Drive, cache-first, fullscreen) | ✅ Completa | Video local reproduce, fullscreen landscape, caché separado audio/video, validado en dispositivo |
 | **5** | Playlists + Caché inteligente (límite configurable) | ⏳ Pendiente | CRUD playlists, favoritos offline |
 | **6** | Polish: Wear OS + FTS5 + edge-to-edge + release | ⏳ Pendiente | App publicable, review Auto enviada |
 
 **MVP = Fases 1 + 2 + 3 + 4**  
-**Completadas: 1, 2, 3, 2.5. Siguiente: Fase 4 (Google Drive) → Fase 4.5 (FlowVideo).**
+**Completadas: 1, 2, 3, 2.5, 4.5. Siguiente: Fase 4 (Google Drive).**
 
 ---
 

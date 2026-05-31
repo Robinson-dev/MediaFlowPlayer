@@ -13,14 +13,28 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.mediaflow.core.util.FlowLog
+import com.mediaflow.domain.model.MediaType
+import com.mediaflow.domain.usecase.media.GetLocalMediaUseCase
 import com.mediaflow.domain.usecase.radio.GetNationalPresetsUseCase
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.mediaflow.domain.model.MediaItem as DomainMediaItem
 
 @AndroidEntryPoint
 class MediaFlowPlaybackService : MediaLibraryService() {
 
     @Inject lateinit var nationalPresetsUseCase: GetNationalPresetsUseCase
+    @Inject lateinit var getLocalMediaUseCase: GetLocalMediaUseCase
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    // Audio-only cache for Android Auto browse tree — video is never shown in Auto
+    private var cachedAudioItems: List<DomainMediaItem> = emptyList()
 
     private lateinit var player: ExoPlayer
     private lateinit var mediaSession: MediaLibrarySession
@@ -36,11 +50,18 @@ class MediaFlowPlaybackService : MediaLibraryService() {
         player = ExoPlayer.Builder(this).build()
         player.addListener(videoListener)
         mediaSession = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
+
+        serviceScope.launch {
+            getLocalMediaUseCase().collect { items ->
+                cachedAudioItems = items.filter { it.mediaType == MediaType.AUDIO }
+            }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 
     override fun onDestroy() {
+        serviceScope.cancel()
         player.removeListener(videoListener)
         mediaSession.run {
             player.release()
@@ -73,10 +94,17 @@ class MediaFlowPlaybackService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
             val children: ImmutableList<MediaItem> = when (parentId) {
                 "ROOT" -> ImmutableList.of(
-                    browseNode("recent", "Recientes"),
-                    browseNode("library", "Biblioteca"),
+                    browseNode("recent",    "Recientes"),
+                    browseNode("library",   "Biblioteca"),
                     browseNode("playlists", "Playlists"),
-                    browseNode("radio", "Radio"),
+                    browseNode("radio",     "Radio"),
+                )
+                // Video is NEVER shown in Auto — only AUDIO items
+                "library" -> ImmutableList.copyOf(
+                    cachedAudioItems
+                        .drop(page * pageSize)
+                        .take(pageSize)
+                        .map { it.toAutoMediaItem() }
                 )
                 "radio" -> ImmutableList.copyOf(
                     nationalPresetsUseCase().map { station ->
@@ -119,6 +147,20 @@ class MediaFlowPlaybackService : MediaLibraryService() {
                 .setTitle(title)
                 .setIsBrowsable(true)
                 .setIsPlayable(false)
+                .build()
+        )
+        .build()
+
+    private fun DomainMediaItem.toAutoMediaItem(): MediaItem = MediaItem.Builder()
+        .setMediaId(id)
+        .setUri(filePath)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title.take(120))
+                .setArtist(artist)
+                .setAlbumTitle(album)
+                .setIsPlayable(true)
+                .setIsBrowsable(false)
                 .build()
         )
         .build()

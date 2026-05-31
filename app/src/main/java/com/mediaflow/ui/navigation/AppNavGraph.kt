@@ -80,7 +80,9 @@ fun AppNavGraph(startState: AppStartState) {
         )
 
         AnimatedVisibility(
-            visible = playerState.currentItem != null && backStack.lastOrNull() != PlayerRoute,
+            visible = playerState.currentItem != null
+                && backStack.lastOrNull() != PlayerRoute
+                && !playerState.isFullscreen,
             enter = slideInVertically { it },
             exit = slideOutVertically { it },
             modifier = Modifier.align(Alignment.BottomCenter),
