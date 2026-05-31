@@ -1,7 +1,12 @@
 package com.mediaflow.ui.feature.player
 
 import android.view.SurfaceView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,8 +39,12 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import com.mediaflow.core.media.PlayerController
 import com.mediaflow.domain.model.MediaItem
 import com.mediaflow.domain.model.MediaType
@@ -260,10 +270,24 @@ private fun VideoPlayerScreen(
         },
     )
 
+    // Auto-hide controls: visible al tocar, se ocultan a los 3s si está reproduciendo
+    var controlsVisible by remember { mutableStateOf(true) }
+
+    LaunchedEffect(controlsVisible, playerState.isPlaying) {
+        if (controlsVisible && playerState.isPlaying) {
+            delay(3_000)
+            controlsVisible = false
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(Color.Black)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication        = null,
+            ) { controlsVisible = !controlsVisible },
     ) {
         when (uiState) {
             is PlayerUiState.PreparingVideo ->
@@ -283,15 +307,22 @@ private fun VideoPlayerScreen(
                     modifier           = Modifier.align(Alignment.Center),
                 )
 
-                VideoOverlayControls(
-                    playerState        = playerState,
-                    isFullscreen       = playerState.isFullscreen,
-                    onTogglePlay       = onTogglePlay,
-                    onSeek             = onSeek,
-                    onToggleFullscreen = onToggleFullscreen,
-                    onNavigateUp       = onNavigateUp,
-                    modifier           = Modifier.fillMaxSize(),
-                )
+                AnimatedVisibility(
+                    visible = controlsVisible,
+                    enter   = fadeIn(),
+                    exit    = fadeOut(),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    VideoOverlayControls(
+                        playerState        = playerState,
+                        isFullscreen       = playerState.isFullscreen,
+                        onTogglePlay       = onTogglePlay,
+                        onSeek             = onSeek,
+                        onToggleFullscreen = onToggleFullscreen,
+                        onNavigateUp       = onNavigateUp,
+                        modifier           = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }
