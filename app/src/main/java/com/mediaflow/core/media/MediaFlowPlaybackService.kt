@@ -3,6 +3,7 @@ package com.mediaflow.core.media
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.LibraryResult
@@ -11,6 +12,7 @@ import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.mediaflow.core.util.FlowLog
 import com.mediaflow.domain.usecase.radio.GetNationalPresetsUseCase
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -23,15 +25,23 @@ class MediaFlowPlaybackService : MediaLibraryService() {
     private lateinit var player: ExoPlayer
     private lateinit var mediaSession: MediaLibrarySession
 
+    private val videoListener = object : Player.Listener {
+        override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+            FlowLog.d(TAG, "VIDEO_SIZE_CHANGED: ${videoSize.width}x${videoSize.height}")
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         player = ExoPlayer.Builder(this).build()
+        player.addListener(videoListener)
         mediaSession = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 
     override fun onDestroy() {
+        player.removeListener(videoListener)
         mediaSession.run {
             player.release()
             release()
@@ -96,6 +106,10 @@ class MediaFlowPlaybackService : MediaLibraryService() {
             params: MediaLibraryService.LibraryParams?,
         ): ListenableFuture<LibraryResult<Void>> =
             Futures.immediateFuture(LibraryResult.ofVoid())
+    }
+
+    companion object {
+        private const val TAG = "MediaFlow.Player"
     }
 
     private fun browseNode(id: String, title: String): MediaItem = MediaItem.Builder()
