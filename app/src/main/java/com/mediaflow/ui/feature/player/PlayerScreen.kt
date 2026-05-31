@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -213,16 +214,20 @@ private fun AudioPlayerScreen(
                 .padding(padding)
                 .padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
-            Icon(
-                imageVector = Icons.Filled.MusicNote,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(160.dp),
-            )
-            Spacer(Modifier.height(32.dp))
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // Zona superior: arte + info — ocupa el espacio disponible
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MusicNote,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(160.dp),
+                )
+                Spacer(Modifier.height(32.dp))
                 Text(
                     text = playerState.currentItem?.title ?: "",
                     style = MaterialTheme.typography.titleLarge,
@@ -242,10 +247,17 @@ private fun AudioPlayerScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(32.dp))
-            SeekBar(playerState, onSeek)
-            Spacer(Modifier.height(24.dp))
-            PlaybackControls(playerState, onTogglePlay, onNext, onPrevious, onRepeat, onShuffle)
+
+            // Zona inferior: controles — anclados con padding explícito del navigation bar
+            Column(
+                modifier = Modifier.navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                SeekBar(playerState, onSeek)
+                Spacer(Modifier.height(24.dp))
+                PlaybackControls(playerState, onTogglePlay, onNext, onPrevious, onRepeat, onShuffle)
+                Spacer(Modifier.height(24.dp))
+            }
         }
     }
 }
