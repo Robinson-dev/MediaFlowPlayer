@@ -4,9 +4,9 @@ import android.view.SurfaceView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,12 +40,17 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -145,6 +150,12 @@ fun PlayerScreen(
 ) {
     val playerState by viewModel.playerState.collectAsState()
     val uiState     by viewModel.uiState.collectAsState()
+
+    // Oculta barra de navegación al reproducir; la restaura al pausar o salir
+    ImmersiveMode(
+        isPlaying    = playerState.isPlaying,
+        isFullscreen = playerState.isFullscreen,
+    )
 
     when {
         playerState.currentItem?.mediaType == MediaType.VIDEO ->
@@ -248,9 +259,8 @@ private fun AudioPlayerScreen(
                 )
             }
 
-            // Zona inferior: controles — anclados con padding explícito del navigation bar
+            // Zona inferior: controles
             Column(
-                modifier = Modifier.navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 SeekBar(playerState, onSeek)
@@ -522,6 +532,36 @@ private fun PlaybackControls(
                 tint = if (state.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary
                        else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+// ── Immersive mode ────────────────────────────────────────────────────────────
+
+// Oculta la barra de navegación mientras hay reproducción activa.
+// Al pausar o salir del PlayerScreen la restaura.
+// No interfiere con FullscreenController: cuando isFullscreen=true, ese composable
+// ya gestiona las barras del sistema.
+@Composable
+private fun ImmersiveMode(isPlaying: Boolean, isFullscreen: Boolean) {
+    val context  = LocalContext.current
+    val activity = context as? ComponentActivity ?: return
+
+    LaunchedEffect(isPlaying, isFullscreen) {
+        if (isFullscreen) return@LaunchedEffect          // FullscreenController lo maneja
+        val ctrl = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        if (isPlaying) {
+            ctrl.hide(WindowInsetsCompat.Type.navigationBars())
+            ctrl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            ctrl.show(WindowInsetsCompat.Type.navigationBars())
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                .show(WindowInsetsCompat.Type.systemBars())
         }
     }
 }
