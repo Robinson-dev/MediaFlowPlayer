@@ -61,6 +61,7 @@ class CacheDataSource @Inject constructor(
 
     companion object {
         const val VIDEO_CACHE_TTL_MS = 30L * 24 * 60 * 60 * 1000
+        const val DEFAULT_AUDIO_LIMIT_BYTES = 524_288_000L   // 500 MB
         const val DEFAULT_VIDEO_LIMIT_BYTES = 1_610_612_736L // 1.5 GB
     }
 }

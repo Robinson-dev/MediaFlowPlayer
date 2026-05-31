@@ -23,6 +23,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoFile
+import com.mediaflow.domain.model.MediaType
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,6 +59,7 @@ import java.util.concurrent.TimeUnit
 fun LibraryScreen(
     onNavigateUp: (() -> Unit)? = null,
     onNavigateToRadio: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -85,11 +89,13 @@ fun LibraryScreen(
                 navigationIcon = {
                     if (onNavigateUp != null) {
                         IconButton(onClick = onNavigateUp) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Volver",
-                            )
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                         }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onNavigateToSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = "Ajustes")
                     }
                 },
             )
@@ -213,7 +219,8 @@ private fun MediaListItem(item: MediaItem, onClick: () -> Unit) {
         },
         leadingContent = {
             Icon(
-                imageVector = Icons.Filled.MusicNote,
+                imageVector = if (item.mediaType == MediaType.VIDEO) Icons.Filled.VideoFile
+                              else Icons.Filled.MusicNote,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
             )
