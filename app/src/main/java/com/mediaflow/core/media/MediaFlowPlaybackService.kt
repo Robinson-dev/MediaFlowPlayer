@@ -28,15 +28,13 @@ import com.mediaflow.domain.model.MediaItem as DomainMediaItem
 @AndroidEntryPoint
 class MediaFlowPlaybackService : MediaLibraryService() {
 
+    // Mismo ExoPlayer singleton que usa PlayerController — inyectado por Hilt
+    @Inject lateinit var player: ExoPlayer
     @Inject lateinit var nationalPresetsUseCase: GetNationalPresetsUseCase
     @Inject lateinit var getLocalMediaUseCase: GetLocalMediaUseCase
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-    // Audio-only cache for Android Auto browse tree — video is never shown in Auto
     private var cachedAudioItems: List<DomainMediaItem> = emptyList()
-
-    private lateinit var player: ExoPlayer
     private lateinit var mediaSession: MediaLibrarySession
 
     private val videoListener = object : Player.Listener {
@@ -47,7 +45,6 @@ class MediaFlowPlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
-        player = ExoPlayer.Builder(this).build()
         player.addListener(videoListener)
         mediaSession = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
 
@@ -63,10 +60,8 @@ class MediaFlowPlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         serviceScope.cancel()
         player.removeListener(videoListener)
-        mediaSession.run {
-            player.release()
-            release()
-        }
+        mediaSession.release()
+        // NO llamar player.release() — PlayerController (singleton) sigue usándolo
         super.onDestroy()
     }
 
@@ -79,10 +74,8 @@ class MediaFlowPlaybackService : MediaLibraryService() {
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             params: MediaLibraryService.LibraryParams?,
-        ): ListenableFuture<LibraryResult<MediaItem>> {
-            val root = browseNode(id = "ROOT", title = "MediaFlow")
-            return Futures.immediateFuture(LibraryResult.ofItem(root, params))
-        }
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(browseNode("ROOT", "MediaFlow"), params))
 
         override fun onGetChildren(
             session: MediaLibrarySession,
@@ -99,7 +92,6 @@ class MediaFlowPlaybackService : MediaLibraryService() {
                     browseNode("playlists", "Playlists"),
                     browseNode("radio",     "Radio"),
                 )
-                // Video is NEVER shown in Auto — only AUDIO items
                 "library" -> ImmutableList.copyOf(
                     cachedAudioItems
                         .drop(page * pageSize)
