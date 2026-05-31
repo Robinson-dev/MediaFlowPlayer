@@ -26,4 +26,16 @@ interface CacheDao {
 
     @Query("SELECT * FROM cache_entries")
     fun getAllEntries(): Flow<List<CacheEntry>>
+
+    @Query("SELECT COALESCE(SUM(size_bytes), 0) FROM cache_entries WHERE cache_type = :cacheType")
+    suspend fun getTotalSizeByType(cacheType: String): Long
+
+    @Query("""
+        SELECT ce.* FROM cache_entries ce
+        INNER JOIN media_items mi ON ce.media_id = mi.id
+        WHERE ce.cache_type = 'VIDEO'
+        ORDER BY mi.last_played_at ASC
+        LIMIT 1
+    """)
+    suspend fun getOldestVideoCacheEntry(): CacheEntry?
 }
