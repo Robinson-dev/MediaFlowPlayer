@@ -27,6 +27,9 @@ interface CacheDao {
     @Query("SELECT * FROM cache_entries")
     fun getAllEntries(): Flow<List<CacheEntry>>
 
+    @Query("DELETE FROM cache_entries WHERE media_id = :mediaId")
+    suspend fun deleteByMediaId(mediaId: String)
+
     @Query("SELECT COALESCE(SUM(size_bytes), 0) FROM cache_entries WHERE cache_type = :cacheType")
     suspend fun getTotalSizeByType(cacheType: String): Long
 

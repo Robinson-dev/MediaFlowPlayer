@@ -26,8 +26,9 @@ class MediaRepositoryImpl @Inject constructor(
         }
 
     override suspend fun scanLocalLibrary(): ScanResult = withContext(Dispatchers.IO) {
-        val mediaStoreFiles = localDataSource.queryAudioFiles()
-        val mediaStoreMap   = mediaStoreFiles.associateBy { it.uri }
+        val audioFiles      = localDataSource.queryAudioFiles()
+        val videoFiles      = localDataSource.scanVideoFiles()
+        val mediaStoreMap   = (audioFiles + videoFiles).associateBy { it.uri }
 
         val roomIndex = mediaDao.getLocalFileIndex()
         val roomMap   = roomIndex.associateBy { it.file_path }
