@@ -22,3 +22,10 @@ google-services.json
 
 # OS
 .DS_Store
+.idea/
+.kotlin/
+.claude/settings.local.json
+settings.local
+*.apk
+*.aab
+*.zip
